@@ -9,3 +9,4 @@ stages:
   launch-flash: ~
   launch-chatty: ~
   launch-chatty-exit: ~
+  launch-drifting: ~

@@ -173,3 +173,18 @@ suite "an application's output while the adapter serves":
     check "its output is in " in msg
     check ChattyOut in msg
     check ChattyErr in msg
+
+suite "a redraw that outlasts the old settle bound":
+  # `drifting` redraws for 7 s after the key, then is still: a heavy redraw on
+  # a loaded machine, which a fixed 5 s settle bound failed. The adapter
+  # reports the window still changing, and a runner that asks again while it
+  # is waits for the redraw to end.
+  test "the settle after the key waits for the redraw, and a 5 s cap still fails it":
+    let r = run("restless-drift.yaml", "still")
+    checkpoint $r
+    check r["outcome"].getStr == "passed"
+    let (o, _) = runRaw(tool, @["run", here / "scenarios/restless-drift.yaml", "--pack", pack,
+                                "--backend", "still", "--json", "--record", "off",
+                                "--settle-cap", "5000"])
+    checkpoint o
+    check "did not settle within 5000 ms after the input (the settle cap): it was still changing" in o

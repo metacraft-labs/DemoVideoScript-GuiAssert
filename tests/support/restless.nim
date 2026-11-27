@@ -27,11 +27,16 @@
 ##   and exits. They check that a served adapter keeps an application's output
 ##   out of the protocol.
 ##
-##   restless --app animate|flash|chatty|chatty-exit   an application
+## - `drifting` is still until a key; then it redraws every `DriftStepMs` for
+##   `DriftMs` (7 s, longer than the runner's old fixed 5 s settle bound), as a
+##   heavy application's redraw does on a loaded machine, and is still again.
+##   It counts the keys as `animate` does.
+##
+##   restless --app animate|flash|chatty|chatty-exit|drifting   an application
 ##   restless run …                 the `dvs` command line with the bindings linked in
 ##   restless --serve               the `own` binding served over JSON lines
 
-import std/[json, options, os, tables]
+import std/[json, options, os, tables, monotimes, times]
 import demo_video_script/[backend, cli, jsonlines]
 import demo_video_script_guiassert
 
@@ -70,6 +75,8 @@ const
   KeysRow = 140        ## `animate`: one square per key taken (y 130..150)
   FlashDelayMs* = 40   ## `flash`: from the key to the dark frame
   FlashMs* = 200       ## `flash`: how long the dark frame is shown
+  DriftMs* = 7000      ## `drifting`: how long it redraws after a key
+  DriftStepMs = 50     ## `drifting`: between its redraws, a sixth of the quiet span
   ChattyOut* = "restless: a banner on standard output"
   ChattyErr* = "restless: a banner on standard error"
   KeyPress = 2
@@ -114,6 +121,28 @@ proc animate() =
     discard XSync(win.d, 0)
     sleep(FrameMs)
 
+proc drifting() =
+  let win = openWindow("Drifting")
+  var keys, frame = 0
+  var driftUntil = getMonoTime()
+  var ev: XEvent
+  proc draw() =
+    win.fill(win.white, 0, 0, W, H)
+    if frame > 0: win.fill(win.black, 10 + (frame * 7) mod (W - 40), BarRow - 20, 20, 40)
+    for i in 0 ..< keys: win.fill(win.black, 20 + i * 30, KeysRow - 10, 20, 20)
+    discard XSync(win.d, 0)
+  while true:
+    while XPending(win.d) > 0:
+      discard XNextEvent(win.d, addr ev)
+      if ev.theType == KeyPress:
+        inc keys
+        driftUntil = getMonoTime() + initDuration(milliseconds = DriftMs)
+      draw()
+    if getMonoTime() < driftUntil:
+      inc frame
+      draw()
+    sleep(DriftStepMs)
+
 proc flash() =
   let win = openWindow("Flash")
   var ev: XEvent
@@ -157,6 +186,7 @@ proc restlessBinding*(name: string; settled: SettledRule = nil; sampler = false;
       of "launch-animate": ctx.startApp(@[app, "--app", "animate"], "Restless")
       of "launch-flash": ctx.startApp(@[app, "--app", "flash"], "Flash")
       of "launch-chatty": ctx.startApp(@[app, "--app", "chatty"], "Flash")
+      of "launch-drifting": ctx.startApp(@[app, "--app", "drifting"], "Drifting")
       of "launch-chatty-exit": ctx.startApp(@[app, "--app", "chatty-exit"], "Flash")
       else: raise newException(ValueError, "no stage '" & use & "'")
       if withSampler: ctx.startSampler(rateHz = 50, maxFrames = 64, maxAgeMs = 4000),
@@ -176,6 +206,7 @@ when isMainModule:
     case paramStr(2)
     of "animate": animate()
     of "flash": flash()
+    of "drifting": drifting()
     of "chatty", "chatty-exit":
       stdout.writeLine ChattyOut
       stdout.flushFile()

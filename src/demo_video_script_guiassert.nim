@@ -187,6 +187,8 @@ type
     held: set[Modifier]
     pending: Pending
     lastSettleAt: MonoTime
+    lastProgress: bool               ## the last unmet settle saw the window still changing
+    lastReason: string               ## and what it saw (`settleReason`)
     defect: GuiDefect
     recId: string
     recPath: string
@@ -463,16 +465,33 @@ proc quietLongEnough*(quietSince, sampled: MonoTime): bool =
   ## redraws that is shorter than that is not the end of its redraw.
   (sampled - quietSince).inMilliseconds >= QuietSpanMs
 
+proc settleReason*(changed: bool; quietForMs: int): string =
+  ## What a settle that ran out of time last saw, for the runner's message at
+  ## its settle cap.
+  if changed: "it was still changing: it last changed " & $quietForMs & " ms before the wait ended"
+  else: "it was unchanged for the last " & $quietForMs & " ms of the wait, short of the " &
+        $QuietSpanMs & " ms quiet span (its captures were slower than that)"
+
 proc settleOver*(grab: proc (): string; now: proc (): MonoTime; pause: proc (ms: int);
-                 timeoutMs: int): bool =
+                 timeoutMs: int; progress: var bool; reason: var string): bool =
   ## The settle rule over any frame source and clock: captures
   ## `QuietIntervalMs` apart were all equal over at least `QuietSpanMs`, from
   ## the end of the first capture to the start of the last. Measured by the
   ## clock, not by a count of captures, because a capture's own duration
   ## varies with the machine's load.
+  ##
+  ## When it is not settled by the deadline, `progress` says that a longer
+  ## wait may settle it, which is always so for this rule: either the window
+  ## changed during the wait, or it was unchanged for less than the quiet span
+  ## (the captures were too slow to see the span through, as on a loaded
+  ## machine, where two captures can take the whole wait). A window that is
+  ## unchanged for the span has settled. `reason` says which (`settleReason`).
+  progress = false
+  reason = ""
   let deadline = now() + initDuration(milliseconds = timeoutMs)
   var last = grab()
   var quietSince = now()
+  var changed = false
   while now() < deadline:
     pause(QuietIntervalMs)
     let started = now()
@@ -481,8 +500,21 @@ proc settleOver*(grab: proc (): string; now: proc (): MonoTime; pause: proc (ms:
       if quietLongEnough(quietSince, started): return true
     else:
       quietSince = now()
+      changed = true
     last = next
+  reason = settleReason(changed, int((now() - quietSince).inMilliseconds))
+  progress = true
   false
+
+proc settleOver*(grab: proc (): string; now: proc (): MonoTime; pause: proc (ms: int);
+                 timeoutMs: int; progress: var bool): bool =
+  var reason: string
+  settleOver(grab, now, pause, timeoutMs, progress, reason)
+
+proc settleOver*(grab: proc (): string; now: proc (): MonoTime; pause: proc (ms: int);
+                 timeoutMs: int): bool =
+  var progress: bool
+  settleOver(grab, now, pause, timeoutMs, progress)
 
 proc settle(a: Adapter; timeoutMs = 5000): bool =
   ## The window stopped changing (`settleOver`, on the window's captures and
@@ -501,7 +533,8 @@ proc settle(a: Adapter; timeoutMs = 5000): bool =
           final = i
       profile.settleRows = (first div width, final div width)
     last = result
-  settleOver(grabNoting, getMonoTime, proc (ms: int) = sleep(ms), timeoutMs)
+  settleOver(grabNoting, getMonoTime, proc (ms: int) = sleep(ms), timeoutMs, a.lastProgress,
+             a.lastReason)
 
 # --- continuous sampling ----------------------------------------------------------------
 
@@ -685,7 +718,10 @@ proc frameSource(a: Adapter): FrameSource =
 proc settled(a: Adapter; timeoutMs = 5000): bool =
   ## `settled` as the binding means it: its own rule when it has one, else
   ## the window stopped changing.
+  a.lastProgress = false
+  a.lastReason = ""
   if a.b.settled != nil:
+    # a binding's own rule says only whether it held
     result = a.b.settled(a.ctx, a.frameSource(), timeoutMs)
   else:
     result = a.settle(timeoutMs)
@@ -1024,7 +1060,7 @@ proc newGuiAssertBackend*(binding: GuiBinding; defect = gdNone;
         if k notin ["targets", "timing"]: kind = k
       profileLine("send " & kind, msSince(t0), before)
     a.sendAction(action)
-  result.await = proc (condition, instance: string; timeoutMs: int): bool =
+  let awaitCondition = proc (condition, instance: string; timeoutMs: int): bool =
     let t0 = getMonoTime()
     let before = profile
     defer: profileLine("await " & condition, msSince(t0), before)
@@ -1043,6 +1079,14 @@ proc newGuiAssertBackend*(binding: GuiBinding; defect = gdNone;
       if met.get: return true
       if getMonoTime() > deadline: return false
       sleep(50)
+  result.await = awaitCondition
+  # the runner asks again while the window is still changing (a heavy redraw
+  # on a loaded machine), up to its settle cap
+  result.awaitProgress = proc (condition, instance: string; timeoutMs: int): AwaitOutcome =
+    a.lastProgress = false
+    let met = awaitCondition(condition, instance, timeoutMs)
+    let progress = not met and condition == "settled" and a.lastProgress
+    AwaitOutcome(met: met, progress: progress, reason: (if progress: a.lastReason else: ""))
   result.record = proc (op: RecordOp; args: JsonNode): JsonNode =
     result = %*{"files": []}
     case op

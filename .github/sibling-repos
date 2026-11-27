@@ -1,4 +1,4 @@
 # Siblings cloned by setup-dev-env, each at an explicit commit: the adapter is
 # built and qualified against exactly these.
-DemoVideoScript=b2dd47d345794d53966102b7ee151e46f7d52daf  # DemoVideoScript@agents: a client action that loads a page can skip settled
+DemoVideoScript=e820c78f2a81c6d044ba2cfeafdef85aae1918fd  # DemoVideoScript@agents: a settle that waits while the application is still changing and says what it last saw at its cap
 GuiAssert=6a5f6ef4a76870307dec20882ceaebce03e05cb5  # GuiAssert@agents: a frame grab without a listing or a PNG; tesseract on one thread

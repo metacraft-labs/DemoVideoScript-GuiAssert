@@ -1,0 +1,8 @@
+scenario: 1
+name: guiassert/restless-drift
+pack: restless
+stage:
+  - use: launch-drifting
+steps:
+  - key: x
+  - expect: { at: screen, keys: 1 }

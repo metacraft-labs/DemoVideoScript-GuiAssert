@@ -147,6 +147,41 @@ suite "the GuiAssert adapter":
       # the first capture, then enough to span 300 ms, then the one that sees it
       check grabs <= 2 + (300 + costMs + 59) div (costMs + 60)
 
+  test "a settle that runs out of time reports progress, still or changing":
+    # On a loaded machine two captures of a still window can take the whole
+    # wait: unchanged, but not yet for the quiet span. Captures of 2.4 s and a
+    # 4 s wait: the second capture ends at 4.86 s, 60 ms of quiet after the
+    # first, and no third one starts. A longer wait settles
+    # it, so the settle reports progress, as it does for a window that kept
+    # changing; the runner then asks again, up to its settle cap.
+    var t = getMonoTime()
+    proc slowStill(): string =
+      t = t + initDuration(milliseconds = 2_400)
+      "still"
+    var progress = false
+    var reason = ""
+    check not settleOver(slowStill, proc (): MonoTime = t,
+                         proc (ms: int) = t = t + initDuration(milliseconds = ms), 4_000, progress,
+                         reason)
+    check progress
+    # the runner's message at its settle cap repeats this reading: unchanged,
+    # not "still changing"
+    checkpoint reason
+    check reason.startsWith("it was unchanged for the last ")
+    check "short of the 300 ms quiet span" in reason
+    var n = 0
+    t = getMonoTime()
+    proc changing(): string =
+      inc n
+      t = t + initDuration(milliseconds = 20)
+      $n
+    progress = false
+    check not settleOver(changing, proc (): MonoTime = t,
+                         proc (ms: int) = t = t + initDuration(milliseconds = ms), 1_000, progress,
+                         reason)
+    check progress
+    check reason.startsWith("it was still changing: it last changed ")
+
   test "settled waits for the last of several redraw bursts":
     let slow = bin / "slow-redraw"
     for i in 1 .. 3:
