@@ -1,47 +1,47 @@
-# dvs5 mutation results — 2026-11-26 04:23:51 +0200
+# dvs5 mutation results — 2026-11-28 18:40:33 +0200
 # kill command: just test
 
-KILLED   G1      224.3s  a click offset by a pixel band outside the role
+KILLED   G1      304.2s  a click offset by a pixel band outside the role
            | DVS_NOTES_X11=$BUILD_DIR/bin/notes-x11 DVS_BIN_DIR=$BUILD_DIR/bin DVS_ROOT=../DemoVideoScript/src/.. nim c -r --hints:off --passC:-w --mm:orc --threads:on --pat
            | Error: execution of an external program failed: '$BUILD_DIR/test-bin/test_adapter'
            | error: Recipe `test-adapter` failed on line 51 with exit code 1
-KILLED   G2      186.3s  an OCR read accepted below its confidence floor
+KILLED   G2      203.7s  an OCR read accepted below its confidence floor
            | DVS_NOTES_X11=$BUILD_DIR/bin/notes-x11 DVS_BIN_DIR=$BUILD_DIR/bin DVS_ROOT=../DemoVideoScript/src/.. nim c -r --hints:off --passC:-w --mm:orc --threads:on --pat
            | Error: execution of an external program failed: '$BUILD_DIR/test-bin/test_adapter'
            | error: Recipe `test-adapter` failed on line 51 with exit code 1
-KILLED   G3      237.9s  settled declared at the first unchanged capture, before the window stopped changing
+KILLED   G3      247.9s  settled declared at the first unchanged capture, before the window stopped changing
            | DVS_NOTES_X11=$BUILD_DIR/bin/notes-x11 DVS_BIN_DIR=$BUILD_DIR/bin DVS_ROOT=../DemoVideoScript/src/.. nim c -r --hints:off --passC:-w --mm:orc --threads:on --pat
            | Error: execution of an external program failed: '$BUILD_DIR/test-bin/test_adapter'
            | error: Recipe `test-adapter` failed on line 51 with exit code 1
-KILLED   G4      123.4s  settled after a quiet span shorter than the application's pauses
+KILLED   G4      122.9s  settled after a quiet span shorter than the application's pauses
            | DVS_NOTES_X11=$BUILD_DIR/bin/notes-x11 DVS_BIN_DIR=$BUILD_DIR/bin DVS_ROOT=../DemoVideoScript/src/.. nim c -r --hints:off --passC:-w --mm:orc --threads:on --pat
            | Error: execution of an external program failed: '$BUILD_DIR/test-bin/test_adapter'
            | error: Recipe `test-adapter` failed on line 51 with exit code 1
-KILLED   G5      148.5s  a held modifier dropped
+KILLED   G5      155.6s  a held modifier dropped
            | DVS_NOTES_X11=$BUILD_DIR/bin/notes-x11 DVS_BIN_DIR=$BUILD_DIR/bin DVS_ROOT=../DemoVideoScript/src/.. nim c -r --hints:off --passC:-w --mm:orc --threads:on --pat
            | Error: execution of an external program failed: '$BUILD_DIR/test-bin/test_adapter'
            | error: Recipe `test-adapter` failed on line 51 with exit code 1
-KILLED   G6      109.6s  a stale read: the window is not read again after an input
+KILLED   G6      132.4s  a stale read: the window is not read again after an input
            | DVS_NOTES_X11=$BUILD_DIR/bin/notes-x11 DVS_BIN_DIR=$BUILD_DIR/bin DVS_ROOT=../DemoVideoScript/src/.. nim c -r --hints:off --passC:-w --mm:orc --threads:on --pat
            | Error: execution of an external program failed: '$BUILD_DIR/test-bin/test_adapter'
            | error: Recipe `test-adapter` failed on line 51 with exit code 1
-KILLED   G7      107.4s  a reversed (selected) row given to OCR without inverting it
+KILLED   G7      162.4s  a reversed (selected) row given to OCR without inverting it
            | DVS_NOTES_X11=$BUILD_DIR/bin/notes-x11 DVS_BIN_DIR=$BUILD_DIR/bin DVS_ROOT=../DemoVideoScript/src/.. nim c -r --hints:off --passC:-w --mm:orc --threads:on --pat
            | Error: execution of an external program failed: '$BUILD_DIR/test-bin/test_adapter'
            | error: Recipe `test-adapter` failed on line 51 with exit code 1
-KILLED   G8      230.3s  a read answered from the screen before a pending press
+KILLED   G8      120.8s  a read answered from the screen before a pending press
            | DVS_NOTES_X11=$BUILD_DIR/bin/notes-x11 DVS_BIN_DIR=$BUILD_DIR/bin DVS_ROOT=../DemoVideoScript/src/.. nim c -r --hints:off --passC:-w --mm:orc --threads:on --pat
            | Error: execution of an external program failed: '$BUILD_DIR/test-bin/test_adapter'
            | error: Recipe `test-adapter` failed on line 51 with exit code 1
-KILLED   G9      373.8s  Shift delivered as Ctrl
+KILLED   G9       92.3s  Shift delivered as Ctrl
            | DVS_NOTES_X11=$BUILD_DIR/bin/notes-x11 DVS_BIN_DIR=$BUILD_DIR/bin DVS_ROOT=../DemoVideoScript/src/.. nim c -r --hints:off --passC:-w --mm:orc --threads:on --pat
            | Error: execution of an external program failed: '$BUILD_DIR/test-bin/test_adapter'
            | error: Recipe `test-adapter` failed on line 51 with exit code 1
-KILLED   G10     437.6s  a box's sides not recognised: no menu or dialog is found
+KILLED   G10     114.3s  a box's sides not recognised: no menu or dialog is found
            | DVS_NOTES_X11=$BUILD_DIR/bin/notes-x11 DVS_BIN_DIR=$BUILD_DIR/bin DVS_ROOT=../DemoVideoScript/src/.. nim c -r --hints:off --passC:-w --mm:orc --threads:on --pat
            | Error: execution of an external program failed: '$BUILD_DIR/test-bin/test_adapter'
            | error: Recipe `test-adapter` failed on line 51 with exit code 1
-KILLED   G11     394.2s  a wheel turned without the modifiers held
+KILLED   G11     142.6s  a wheel turned without the modifiers held
            | DVS_NOTES_X11=$BUILD_DIR/bin/notes-x11 DVS_BIN_DIR=$BUILD_DIR/bin DVS_ROOT=../DemoVideoScript/src/.. nim c -r --hints:off --passC:-w --mm:orc --threads:on --pat
            | Error: execution of an external program failed: '$BUILD_DIR/test-bin/test_adapter'
            | error: Recipe `test-adapter` failed on line 51 with exit code 1
