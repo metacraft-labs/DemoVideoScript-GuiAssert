@@ -30,10 +30,14 @@ build:
     nim c {{nim_flags}} -d:release {{paths}} --nimcache:{{build_dir}}/nimcache/slow-redraw -o:{{bin}}/slow-redraw tests/support/slow_redraw.nim
     nim c {{nim_flags}} -d:release {{paths}} --nimcache:{{build_dir}}/nimcache/restless -o:{{bin}}/restless tests/support/restless.nim
 
-test: build test-adapter test-restless test-protocol test-conformance
+test: build test-mutation-engine test-adapter test-restless test-protocol test-conformance
 
 # §12: every admitted scenario passes in fast and realistic modes, every
 # other is unsupported, and every planted defect turns a scenario red.
+# The mutation engine's fail-safes: a red clean run, a hanging arm and its limit.
+test-mutation-engine:
+    python3 tests/mutation/test_mutation_engine.py
+
 test-conformance:
     DVS_NOTES_X11={{bin}}/notes-x11 {{bin}}/dvs-guiassert-notes conformance --pack {{pack}} \
       --backend guiassert \
