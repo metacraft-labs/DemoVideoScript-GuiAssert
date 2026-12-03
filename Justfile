@@ -30,7 +30,7 @@ build:
     nim c {{nim_flags}} -d:release {{paths}} --nimcache:{{build_dir}}/nimcache/slow-redraw -o:{{bin}}/slow-redraw tests/support/slow_redraw.nim
     nim c {{nim_flags}} -d:release {{paths}} --nimcache:{{build_dir}}/nimcache/restless -o:{{bin}}/restless tests/support/restless.nim
 
-test: build test-mutation-engine test-adapter test-restless test-protocol test-conformance
+test: build test-mutation-engine test-adapter test-restless test-scoped-read test-protocol test-conformance
 
 # §12: every admitted scenario passes in fast and realistic modes, every
 # other is unsupported, and every planted defect turns a scenario red.
@@ -60,6 +60,13 @@ test-restless:
     DVS_BIN_DIR={{bin}} \
       nim c -r {{nim_flags}} {{paths}} --nimcache:{{build_dir}}/nimcache/test_restless -o:{{build_dir}}/test-bin/test_restless tests/test_restless.nim
 
+# What a query costs the binding: only the roles it names, and no second read
+# of a frame the binding reads the same.
+test-scoped-read:
+    @mkdir -p {{build_dir}}/test-bin
+    DVS_BIN_DIR={{bin}} \
+      nim c -r {{nim_flags}} {{paths}} --nimcache:{{build_dir}}/nimcache/test_scoped_read -o:{{build_dir}}/test-bin/test_scoped_read tests/test_scoped_read.nim
+
 # Prints what the vision binding reads, frame by frame (a diagnostic).
 grid-dump fixture cols="60" rows="16" *steps:
     nim c {{nim_flags}} -d:release {{paths}} --nimcache:{{build_dir}}/nimcache/grid-dump -o:{{bin}}/grid-dump tests/support/grid_dump.nim
@@ -72,6 +79,7 @@ lint-nim:
     nim check {{nim_flags}} {{paths}} tests/test_adapter.nim
     nim check {{nim_flags}} {{paths}} tests/support/slow_redraw.nim
     nim check {{nim_flags}} {{paths}} tests/test_restless.nim
+    nim check {{nim_flags}} {{paths}} tests/test_scoped_read.nim
     nim check {{nim_flags}} {{paths}} tests/support/restless.nim
 
 lint-neutrality:

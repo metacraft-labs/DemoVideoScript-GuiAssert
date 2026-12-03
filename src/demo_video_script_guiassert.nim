@@ -157,6 +157,18 @@ type
     stage*: proc (ctx: GuiContext; use: string; args: JsonNode) {.closure.}
     surface*: proc (ctx: GuiContext; f: Frame): Tree {.closure.}
       ## The role instances in a frame, geometry in window pixels.
+    surfaceFor*: proc (ctx: GuiContext; f: Frame; roles: seq[string]): Tree {.closure.}
+      ## The instances of `roles` in a frame, with everything above them in
+      ## the tree and everything they hold, read as `surface` reads them; nil
+      ## when the binding only reads whole frames. A query names the roles it
+      ## needs, so a binding whose regions are read separately need not read
+      ## the regions nothing asked about. The instances it gives must be the
+      ## ones `surface` gives for those roles, at the same places in the tree.
+    sameReading*: proc (ctx: GuiContext; read, now: Frame): bool {.closure.}
+      ## Whether a frame that differs from the one last read still reads the
+      ## same (a text caret blinking on and off in the same place); nil when
+      ## any change of pixels is a change. Decided from the two frames alone,
+      ## never from how long either has been on screen.
     condition*: proc (ctx: GuiContext; f: Frame; name: string): Option[bool] {.closure.}
       ## A condition the binding detects; none() when it does not know the name.
     resolveChord*: proc (ctx: GuiContext; operation: string): Option[string] {.closure.}
@@ -180,6 +192,9 @@ type
     tree: Tree
     frame: Frame
     hasFrame: bool
+    scope: seq[string]               ## the roles the surface was read for; empty: all of them
+    instScope: Table[string, seq[string]]
+      ## the roles each instance handed out was found under (empty: all)
     inputSince: bool                 ## an input was sent since the surface was derived
     beforeSend: Tree
     hasBefore: bool
@@ -329,6 +344,11 @@ type Profile* = object
   ## OCR engine's reads (and the ones its results were kept for), the
   ## binding's surface derivations, and each backend operation.
   grabs*, ocrCalls*, ocrHits*, surfaces*: int
+  regionPasses*: int
+    ## regions a binding prepared for reading (the pixel work a surface does
+    ## apart from the OCR engine's; a binding counts its own)
+  sameReadings*: int
+    ## frames that differed from the one read and were read the same
   settleChanges*: int
     ## captures a settle found different from the one before
   settleRows*: (int, int)
@@ -351,6 +371,8 @@ proc profileLine(op: string; ms: float; before: Profile) =
     "ocr": profile.ocrCalls - before.ocrCalls, "ocrHits": profile.ocrHits - before.ocrHits,
     "ocrMs": profile.ocrMs - before.ocrMs,
     "surfaces": profile.surfaces - before.surfaces, "surfaceMs": profile.surfaceMs - before.surfaceMs,
+    "regionPasses": profile.regionPasses - before.regionPasses,
+    "sameReadings": profile.sameReadings - before.sameReadings,
     "settleChanges": profile.settleChanges - before.settleChanges,
     "settleRows": [profile.settleRows[0], profile.settleRows[1]]})
 
@@ -727,32 +749,85 @@ proc settled(a: Adapter; timeoutMs = 5000): bool =
     result = a.settle(timeoutMs)
   a.lastSettleAt = getMonoTime()
 
-proc refresh(a: Adapter) =
+proc covers(have, need: seq[string]): bool =
+  ## Whether a surface read for roles `have` holds what a query for `need`
+  ## asks about (an empty list is every role).
+  if have.len == 0: return true
+  if need.len == 0: return false
+  for r in need:
+    if r notin have: return false
+  true
+
+proc refresh(a: Adapter; roles: seq[string] = @[]) =
+  ## The surface of the window as it is now, read for at least `roles` (all
+  ## of them when empty, or when the binding reads only whole frames). A
+  ## frame the binding reads the same as the last one keeps its surface.
   a.ctx.requireRunning()
   let f = a.ctx.grab()
-  if a.hasFrame and not a.inputSince and f.image.pixels == a.frame.image.pixels: return
+  let need = (if a.b.surfaceFor == nil: @[] else: roles)
+  var same = false
+  if a.hasFrame and not a.inputSince:
+    if f.image.pixels == a.frame.image.pixels: same = true
+    elif a.b.sameReading != nil and a.b.sameReading(a.ctx, a.frame, f):
+      same = true
+      inc profile.sameReadings
+  if same and covers(a.scope, need): return
+  # a surface read again for more roles keeps the ones it already had, so
+  # the instances handed out under them are still found
+  var scope = need
+  if same and need.len > 0:
+    scope = a.scope
+    for r in need:
+      if r notin scope: scope.add r
+  if not same:
+    a.frame = f
   a.inputSince = false
-  a.frame = f
   a.hasFrame = true
+  a.scope = scope
   let t0 = getMonoTime()
-  a.tree = a.b.surface(a.ctx, f)
+  a.tree = (if scope.len == 0: a.b.surface(a.ctx, a.frame)
+            else: a.b.surfaceFor(a.ctx, a.frame, scope))
   inc profile.surfaces
   profile.surfaceMs += msSince(t0)
+
+proc rolesOf(a: Adapter; locator: JsonNode): seq[string] =
+  ## The roles a locator names, with those of the instance it is relative
+  ## to; empty (every role) when a step names none (`focused`, `ancestor`).
+  if locator.hasKey("parent"):
+    let id = locator["parent"].getStr
+    if not a.instScope.hasKey(id): return @[]
+    result = a.instScope[id]
+    if result.len == 0: return
+  for seg in locator{"segments"}.getElems:
+    let r = seg{"role"}.getStr
+    if r.len == 0: return @[]
+    if r notin result: result.add r
 
 proc requireNothingPending(a: Adapter; what: string) =
   if a.pending.on:
     raise refuse("a pointer button is pressed and not yet released: GuiAssert delivers a " &
       "press and its release together, so nothing can be " & what & " between them")
 
-proc treeForRead(a: Adapter): Tree =
+proc scopeOf(a: Adapter; id: string): seq[string] =
+  ## The roles instance `id` was found under (all of them when unknown).
+  a.instScope.getOrDefault(id, @[])
+
+proc requireKnown(a: Adapter; id: string) =
+  ## An instance handed out before the last input is gone (the index forgets
+  ## it with its scope): say so before reading the window for it.
+  if not a.instScope.hasKey(id): discard a.idx.lookup(a.tree, id)
+
+proc treeForRead(a: Adapter; id: string): Tree =
   if a.defect == gdStaleRead and a.hasBefore: a.beforeSend
   else:
-    a.refresh()
+    a.requireKnown(id)
+    a.refresh(a.scopeOf(id))
     a.tree
 
 proc pointOf(a: Adapter; id, anchor: string): Point =
   ## The desktop point an input aimed at an instance lands on.
-  a.refresh()
+  a.requireKnown(id)
+  a.refresh(a.scopeOf(id))
   let n = a.idx.lookup(a.tree, id)
   var p = (int(n.x + n.w / 2), int(n.y + n.h / 2))
   if anchor.len > 0 and anchor != "center":
@@ -832,7 +907,10 @@ proc gesture(a: Adapter; steps: seq[GestureStep]) =
 
 proc sendAction(a: Adapter; act: JsonNode) =
   a.ctx.requireRunning()
-  if not a.pending.on:
+  if not a.pending.on and a.defect == gdStaleRead:
+    # the planted defect answers later reads from the surface before the
+    # input; nothing else reads the window to send an input (a target is
+    # found by `pointOf`)
     a.refresh()
     a.beforeSend = a.tree
     a.hasBefore = true
@@ -963,6 +1041,7 @@ proc sendAction(a: Adapter; act: JsonNode) =
   else:
     raise backendError(beProtocol, "send: no input action in " & $act)
   a.idx.clear()
+  a.instScope.clear()
   a.ctx.lastInputAt = getMonoTime()
   # an input can change what the pixels do not show (the pointer's shape
   # under a hover): the next read derives the surface afresh, even from an
@@ -1036,14 +1115,16 @@ proc newGuiAssertBackend*(binding: GuiBinding; defect = gdNone;
     let t0 = getMonoTime()
     let before = profile
     defer: profileLine("locate", msSince(t0), before)
-    if not a.pending.on: a.refresh()
-    a.idx.locate(a.tree, locator)
+    let roles = a.rolesOf(locator)
+    if not a.pending.on: a.refresh(roles)
+    result = a.idx.locate(a.tree, locator)
+    if result.outcome == loOne: a.instScope[result.instance] = roles
   result.read = proc (instance: string; properties: seq[string]): JsonNode =
     let t0 = getMonoTime()
     let before = profile
     defer: profileLine("read", msSince(t0), before)
     a.requireNothingPending("read")
-    let t = a.treeForRead()
+    let t = a.treeForRead(instance)
     let n = a.idx.lookup(t, instance)
     result = readNode(n, properties)
     if a.defect == gdReadSideEffect and n.role != t.root.role:
