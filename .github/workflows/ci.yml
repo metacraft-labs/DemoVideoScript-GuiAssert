@@ -20,22 +20,11 @@ jobs:
     name: Lint
     runs-on: [self-hosted, linux, x64, ephemeral]
     steps:
-      # The manifest repo holding the workspace locks is private, so
-      # `secrets.GITHUB_TOKEN` cannot read it. The app id is an ORG VARIABLE and
-      # only the private key is a secret.
-      - name: Generate CI token
-        id: app-token
-        uses: actions/create-github-app-token@v1
-        with:
-          app-id: ${{ vars.CI_TOKEN_PROVIDER_APP_ID }}
-          private-key: ${{ secrets.CI_TOKEN_PROVIDER_PRIVATE_KEY }}
-          owner: metacraft-labs
       - uses: actions/checkout@v4
       - name: Setup dev env (clones .github/sibling-repos at their pinned commits)
         uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
         with:
           env-flavor: nix
-          gh-token: ${{ steps.app-token.outputs.token }}
           substituters: ${{ vars.SUBSTITUTERS }}
           trusted-public-keys: ${{ vars.TRUSTED_PUBLIC_KEYS }}
       - run: dev-exec just lint
@@ -51,19 +40,11 @@ jobs:
           - os: linux-x64
             runner: [self-hosted, linux, x64, ephemeral]
     steps:
-      - name: Generate CI token
-        id: app-token
-        uses: actions/create-github-app-token@v1
-        with:
-          app-id: ${{ vars.CI_TOKEN_PROVIDER_APP_ID }}
-          private-key: ${{ secrets.CI_TOKEN_PROVIDER_PRIVATE_KEY }}
-          owner: metacraft-labs
       - uses: actions/checkout@v4
       - name: Setup dev env (clones .github/sibling-repos at their pinned commits)
         uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
         with:
           env-flavor: nix
-          gh-token: ${{ steps.app-token.outputs.token }}
           substituters: ${{ vars.SUBSTITUTERS }}
           trusted-public-keys: ${{ vars.TRUSTED_PUBLIC_KEYS }}
       - run: dev-exec just test
