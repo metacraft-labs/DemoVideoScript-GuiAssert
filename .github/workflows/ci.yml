@@ -18,11 +18,12 @@ concurrency:
 jobs:
   lint:
     name: Lint
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, x64, ephemeral]
     steps:
       - uses: actions/checkout@v4
       - name: Setup dev env (clones .github/sibling-repos at their pinned commits)
-        uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
+        uses: metacraft-labs/metacraft-github-actions/setup-dev-env@1a8ad2bd4f158dc9ca897b97773ea708545555a3
         with:
           env-flavor: nix
           substituters: ${{ vars.SUBSTITUTERS }}
@@ -31,6 +32,7 @@ jobs:
 
   test:
     name: Test (${{ matrix.os }})
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -42,7 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Setup dev env (clones .github/sibling-repos at their pinned commits)
-        uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
+        uses: metacraft-labs/metacraft-github-actions/setup-dev-env@1a8ad2bd4f158dc9ca897b97773ea708545555a3
         with:
           env-flavor: nix
           substituters: ${{ vars.SUBSTITUTERS }}
