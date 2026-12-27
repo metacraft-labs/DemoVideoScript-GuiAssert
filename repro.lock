@@ -1,0 +1,15 @@
+schema = "reprobuild.solved-graph-lock.v3"
+
+[lock]
+platform = "amd64-linux"
+optimal = false
+inputs_digest = "fnv1a64:d34479d150c454da"
+variants = []
+packages = [{ name = "DemoVideoScript", version = "1.0.0", source = "DemoVideoScript", selection = "selected" }, { name = "GuiAssert", version = "1.0.0", source = "GuiAssert", selection = "selected" }, { name = "demo_video_script", version = "0.1.0", source = "demo_video_script", selection = "selected" }, { name = "demo_video_script_guiassert", version = "0.1.0", source = "demo_video_script_guiassert", selection = "selected" }, { name = "nim", version = "2.0.0", source = "nim", selection = "selected" }]
+deps = [
+  { name = "DemoVideoScript-GuiAssert", self = "true", coord_kind = "vcs", url = "https://github.com/metacraft-labs/DemoVideoScript-GuiAssert", revision = "869f32932f43a9299df1abd61110e749f2edbbd8", integrity = "git-sha1:869f32932f43a9299df1abd61110e749f2edbbd8", version = "", visibility = "public", participation = "", depends = "DemoVideoScript,GuiAssert", tags = "" },
+  # The entry above is this repository itself; its revision changes on every landing,
+  # so it is kept apart from the pins below and a merge that moves one of them never touches it.
+  { name = "DemoVideoScript", coord_kind = "vcs", url = "https://github.com/metacraft-labs/DemoVideoScript", revision = "b9652f14e7f7d645e72cfbc8995f36bf1cee429d", integrity = "git-sha1:b9652f14e7f7d645e72cfbc8995f36bf1cee429d", version = "", visibility = "public", participation = "", depends = "", tags = "" },
+  { name = "GuiAssert", coord_kind = "vcs", url = "https://github.com/metacraft-labs/GuiAssert", revision = "2bdce564a025224eb1b3ad1e2f080bf6d4403797", integrity = "git-sha1:2bdce564a025224eb1b3ad1e2f080bf6d4403797", version = "", visibility = "public", participation = "", depends = "", tags = "" }
+]

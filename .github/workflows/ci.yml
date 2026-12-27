@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, stable]
+  pull_request:
+    # Named bases: an unfiltered trigger also runs on pull requests into `agents`,
+    # which runs no CI (branching policy, "`agents` Has No CI").
+    branches: [dev, stable]
+
+# Cancel superseded PR runs only: a new push to a PR makes its previous run
+# moot, and stale runs otherwise hold scarce self-hosted runners. Every other
+# event gets a group unique to its run_id, so it is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, x64, ephemeral]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup dev env (clones .github/sibling-repos at their pinned commits)
+        uses: metacraft-labs/metacraft-github-actions/setup-dev-env@34504b1dd1d8f5d67dee2c3c24026960e754d591
+        with:
+          env-flavor: nix
+          substituters: ${{ vars.SUBSTITUTERS }}
+          trusted-public-keys: ${{ vars.TRUSTED_PUBLIC_KEYS }}
+      - run: dev-exec just lint
+
+  test:
+    name: Test (${{ matrix.os }})
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # an X display (a private Xvfb), XTest input and Tesseract: Linux
+        include:
+          - os: linux-x64
+            runner: [self-hosted, linux, x64, ephemeral]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup dev env (clones .github/sibling-repos at their pinned commits)
+        uses: metacraft-labs/metacraft-github-actions/setup-dev-env@34504b1dd1d8f5d67dee2c3c24026960e754d591
+        with:
+          env-flavor: nix
+          substituters: ${{ vars.SUBSTITUTERS }}
+          trusted-public-keys: ${{ vars.TRUSTED_PUBLIC_KEYS }}
+      - run: dev-exec just test
